@@ -845,9 +845,36 @@ if (bizCard) {
     bizCard.addEventListener('click', () => flip());
   }
 
+  // The browser jumps to #card before the GitHub calendar and lazy images
+  // above it load, which pushes the card off screen. Keep it centred while
+  // the page settles, until the visitor scrolls, taps or types.
+  const pinCard = () => {
+    const target = bizCard.closest('.biz') || bizCard;
+    const align = () => {
+      const root = document.documentElement;
+      const behavior = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      target.scrollIntoView({ block: 'center' });
+      root.style.scrollBehavior = behavior;
+    };
+    align();
+    if (!('ResizeObserver' in window)) return;
+    const observer = new ResizeObserver(align);
+    const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    const stop = () => {
+      observer.disconnect();
+      events.forEach((type) => window.removeEventListener(type, stop));
+    };
+    observer.observe(document.body);
+    events.forEach((type) => window.addEventListener(type, stop, { passive: true }));
+    window.setTimeout(stop, 4000);
+  };
+
   // /#card opens straight on the QR side, for showing it from a phone.
   const showFromHash = () => {
-    if (window.location.hash !== '#card' || bizCard.getAttribute('aria-pressed') === 'true') return;
+    if (window.location.hash !== '#card') return;
+    pinCard();
+    if (bizCard.getAttribute('aria-pressed') === 'true') return;
     window.setTimeout(() => flip(), reduceMotion ? 0 : 650);
   };
   showFromHash();
