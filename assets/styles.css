@@ -2132,6 +2132,14 @@ button {
   background: radial-gradient(circle at calc(100% - var(--gx)) var(--gy), rgba(255, 255, 255, 0.16), transparent 58%);
 }
 
+/* WebKit (Safari and every iOS browser) hides a turned-away face's
+   background but still paints its contents, mirrored over the other side.
+   main.js switches the hidden side off while the card stands edge-on. */
+.biz-card[data-side="front"] .biz-back,
+.biz-card[data-side="back"] .biz-front {
+  visibility: hidden;
+}
+
 /* Spring physics in main.js: drag to spin, vertical swipes still scroll. */
 .biz-card.is-live {
   cursor: grab;
@@ -2355,6 +2363,11 @@ button {
 
   .biz-face {
     transition: opacity 160ms ease;
+  }
+
+  /* Nothing turns here, so both faces stay rendered for the crossfade. */
+  .biz-card[data-side] .biz-face {
+    visibility: visible;
   }
 
   .biz-back {

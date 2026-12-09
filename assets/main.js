@@ -663,8 +663,15 @@ if (bizCard) {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Whole turns of 180deg; an odd count means the QR side faces the viewer.
   let face = 0;
+  let live = false;
+  const setSide = (side) => {
+    if (bizCard.dataset.side !== side) bizCard.dataset.side = side;
+  };
   const syncPressed = () => {
-    bizCard.setAttribute('aria-pressed', String(Math.abs(face / 180) % 2 === 1));
+    const pressed = Math.abs(face / 180) % 2 === 1;
+    bizCard.setAttribute('aria-pressed', String(pressed));
+    // With the physics on, render() switches the side once the card stands edge-on.
+    if (!live) setSide(pressed ? 'back' : 'front');
   };
   let flip = () => {
     face += 180;
@@ -687,11 +694,15 @@ if (bizCard) {
     let frame = 0;
     let lastTime = 0;
 
+    live = true;
     bizCard.classList.add('is-live');
 
     const render = () => {
       const { x, y, lift } = axes;
       inner.style.transform = `rotateX(${x.value.toFixed(2)}deg) rotateY(${y.value.toFixed(2)}deg) scale(${lift.value.toFixed(4)})`;
+      // Safari paints a turned-away face's contents through the other side, so
+      // the side facing away is hidden; the swap happens edge-on, at 90deg.
+      setSide(Math.cos((y.value * Math.PI) / 180) < 0 ? 'back' : 'front');
       // How far the card has turned away from the nearest face, -90..90.
       const swing = (((y.value % 180) + 270) % 180) - 90;
       bizCard.style.setProperty('--gx', `${(50 - swing * 0.9).toFixed(1)}%`);
