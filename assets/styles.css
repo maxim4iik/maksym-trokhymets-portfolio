@@ -1978,10 +1978,10 @@ button {
 }
 
 .contact-inner {
-  display: flex;
-  gap: 2rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+  gap: clamp(2rem, 6vw, 5rem);
   align-items: center;
-  justify-content: space-between;
 }
 
 .contact-inner .overline {
@@ -2014,8 +2014,8 @@ button {
 
 .contact-actions {
   align-items: center;
-  justify-content: flex-end;
-  margin-top: 0;
+  justify-content: flex-start;
+  margin-top: 1.1rem;
 }
 
 .contact-icon-button {
@@ -2050,6 +2050,325 @@ button {
   background: var(--accent);
   color: var(--white);
   box-shadow: 0 20px 58px rgba(189, 91, 61, 0.28);
+}
+
+/* Business card in Contact. It keeps the logo's printed colours in both
+   themes, like a real card, and flips to a QR code. Without JS it flips
+   with a CSS transition; main.js swaps that for spring physics (.is-live). */
+.biz {
+  display: grid;
+  justify-items: start;
+  gap: 0.85rem;
+  scroll-margin-top: 92px;
+}
+
+.biz-card {
+  --gx: 50%;
+  --gy: 0%;
+  container-type: inline-size;
+  display: block;
+  width: 100%;
+  max-width: 25rem;
+  aspect-ratio: 1.6;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: #171613;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  perspective: 1100px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.biz-card:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 6px;
+}
+
+.biz-inner {
+  position: relative;
+  display: block;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 760ms cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+
+.biz-card[aria-pressed="true"] .biz-inner {
+  transform: rotateY(180deg);
+}
+
+.biz-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  border-radius: 20px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 2px 6px rgba(23, 22, 19, 0.12), 0 26px 54px -22px rgba(23, 22, 19, 0.55);
+}
+
+.biz-face > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Light sheen that follows the pointer while the card tilts. */
+.biz-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--gx) var(--gy), rgba(255, 255, 255, 0.34), transparent 58%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+
+.biz-back::after {
+  background: radial-gradient(circle at calc(100% - var(--gx)) var(--gy), rgba(255, 255, 255, 0.16), transparent 58%);
+}
+
+/* Spring physics in main.js: drag to spin, vertical swipes still scroll. */
+.biz-card.is-live {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.biz-card.is-dragging {
+  cursor: grabbing;
+}
+
+.biz-card.is-live .biz-inner {
+  transition: none;
+}
+
+.biz-card.is-live .biz-face::after {
+  opacity: var(--sheen, 0);
+  transition: none;
+}
+
+.biz-card img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.biz-front {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+  gap: 0.75rem 1rem;
+  padding: 5.2cqi 5.4cqi 5cqi;
+  background: #f8f4ed;
+  box-shadow: inset 0 0 0 1px rgba(23, 22, 19, 0.08), 0 2px 6px rgba(23, 22, 19, 0.12), 0 26px 54px -22px rgba(23, 22, 19, 0.55);
+}
+
+/* Dot grid, fading in from the photo's side. */
+.biz-front::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(23, 22, 19, 0.16) 1px, transparent 1.4px);
+  background-size: 11px 11px;
+  -webkit-mask-image: linear-gradient(115deg, transparent 38%, #000 100%);
+  mask-image: linear-gradient(115deg, transparent 38%, #000 100%);
+}
+
+.biz-name {
+  align-self: start;
+  font-size: max(1.3rem, 7.2cqi);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+
+.biz-name::after {
+  content: "";
+  display: block;
+  width: 2.3rem;
+  height: 3px;
+  margin-top: 0.75rem;
+  border-radius: 2px;
+  background: #dc7652;
+}
+
+.biz-photo {
+  width: 30cqi;
+  height: 30cqi;
+  border-radius: 14px;
+  object-fit: cover;
+  box-shadow: 0 10px 24px -12px rgba(23, 22, 19, 0.6);
+}
+
+.biz-role {
+  display: grid;
+  gap: 0.2rem;
+  align-self: end;
+}
+
+.biz-role span:first-child {
+  font-size: max(0.86rem, 3.9cqi);
+  font-weight: 700;
+}
+
+.biz-role span:last-child {
+  color: #645b4f;
+  font-family: var(--mono);
+  font-size: max(0.64rem, 2.75cqi);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.biz-mark {
+  align-self: end;
+  justify-self: end;
+  width: 12cqi;
+  height: auto;
+}
+
+.biz-back {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4.6cqi;
+  padding: 4.4cqi;
+  background: #171613;
+  color: #f8f4ed;
+  transform: rotateY(180deg);
+  box-shadow: inset 0 0 0 1px #50483d, 0 2px 6px rgba(23, 22, 19, 0.12), 0 26px 54px -22px rgba(23, 22, 19, 0.55);
+}
+
+/* The card is 62.5cqi tall, so the frame fills it between the paddings. */
+.biz-qr-frame {
+  display: block;
+  width: 53.7cqi;
+  height: 53.7cqi;
+  padding: 2.4cqi;
+  border-radius: 14px;
+  background: #f8f4ed;
+}
+
+.biz-qr {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.biz-back-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.2cqi 0;
+}
+
+.biz-back-label {
+  color: #e08361;
+  font-family: var(--mono);
+  font-size: max(0.64rem, 2.75cqi);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.biz-back-title {
+  font-size: max(0.95rem, 4.6cqi);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.biz-back-url {
+  margin-top: auto;
+  color: rgba(248, 244, 237, 0.7);
+  font-family: var(--mono);
+  font-size: max(0.6rem, 2.6cqi);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.contact-section .biz-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  text-wrap: pretty;
+}
+
+.biz-hint svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+}
+
+.biz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.biz-action {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card-bg-soft);
+  color: var(--ink);
+  font: 600 0.92rem/1 var(--sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.biz-action[hidden] {
+  display: none;
+}
+
+.biz-action svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.biz-action:hover,
+.biz-action:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  transform: translateY(-2px);
+}
+
+.biz-action.is-primary {
+  border-color: transparent;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .biz-inner {
+    transform: none !important;
+    transition: none;
+  }
+
+  .biz-face {
+    transition: opacity 160ms ease;
+  }
+
+  .biz-back {
+    transform: none;
+    opacity: 0;
+  }
+
+  .biz-card[aria-pressed="true"] .biz-front {
+    opacity: 0;
+  }
+
+  .biz-card[aria-pressed="true"] .biz-back {
+    opacity: 1;
+  }
 }
 
 .site-footer {
@@ -2541,9 +2860,7 @@ button {
   }
 
   .contact-inner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1.2rem;
+    gap: 2.4rem;
   }
 
   .contact-icon-button {

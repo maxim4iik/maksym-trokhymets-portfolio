@@ -655,3 +655,213 @@ if (githubActivity) {
 
   loadGithubActivity();
 }
+
+const bizCard = document.querySelector('[data-biz-card]');
+
+if (bizCard) {
+  const inner = bizCard.querySelector('.biz-inner');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Whole turns of 180deg; an odd count means the QR side faces the viewer.
+  let face = 0;
+  const syncPressed = () => {
+    bizCard.setAttribute('aria-pressed', String(Math.abs(face / 180) % 2 === 1));
+  };
+  let flip = () => {
+    face += 180;
+    syncPressed();
+  };
+
+  if (!reduceMotion && inner) {
+    // Spring physics: the card follows a drag, keeps the spin of a throw and
+    // wobbles onto the nearest face. Taps and keys flip it the same way.
+    const STIFFNESS = 240;
+    const DAMPING = 17;
+    const axes = {
+      x: { value: 0, velocity: 0, target: 0 },
+      y: { value: 0, velocity: 0, target: 0 },
+      lift: { value: 1, velocity: 0, target: 1 }
+    };
+    let hover = { x: 0, y: 0 };
+    let drag = null;
+    let suppressClickUntil = 0;
+    let frame = 0;
+    let lastTime = 0;
+
+    bizCard.classList.add('is-live');
+
+    const render = () => {
+      const { x, y, lift } = axes;
+      inner.style.transform = `rotateX(${x.value.toFixed(2)}deg) rotateY(${y.value.toFixed(2)}deg) scale(${lift.value.toFixed(4)})`;
+      // How far the card has turned away from the nearest face, -90..90.
+      const swing = (((y.value % 180) + 270) % 180) - 90;
+      bizCard.style.setProperty('--gx', `${(50 - swing * 0.9).toFixed(1)}%`);
+      bizCard.style.setProperty('--gy', `${(50 + x.value * 1.4).toFixed(1)}%`);
+      bizCard.style.setProperty('--sheen', Math.min(1, (Math.abs(swing) + Math.abs(x.value)) / 22).toFixed(3));
+    };
+
+    const atRest = (axis) => Math.abs(axis.value - axis.target) < 0.02 && Math.abs(axis.velocity) < 0.05;
+
+    const step = (now) => {
+      const dt = Math.min(1 / 30, (now - lastTime) / 1000 || 1 / 60);
+      lastTime = now;
+      for (const axis of Object.values(axes)) {
+        // While dragged, the angles follow the pointer and only the lift springs.
+        if (drag && drag.moved && axis !== axes.lift) continue;
+        for (let i = 0; i < 2; i += 1) {
+          const acceleration = -STIFFNESS * (axis.value - axis.target) - DAMPING * axis.velocity;
+          axis.velocity += acceleration * (dt / 2);
+          axis.value += axis.velocity * (dt / 2);
+        }
+      }
+      render();
+
+      if (drag || !Object.values(axes).every(atRest)) {
+        frame = window.requestAnimationFrame(step);
+        return;
+      }
+      frame = 0;
+      for (const axis of Object.values(axes)) {
+        axis.value = axis.target;
+        axis.velocity = 0;
+      }
+      // Drop whole turns so the angles never grow without end.
+      const turns = Math.round(axes.y.value / 360) * 360;
+      axes.y.value -= turns;
+      axes.y.target -= turns;
+      face -= turns;
+      render();
+    };
+
+    const wake = () => {
+      if (frame) return;
+      lastTime = performance.now();
+      frame = window.requestAnimationFrame(step);
+    };
+
+    const aim = () => {
+      axes.x.target = hover.x;
+      axes.y.target = face + hover.y;
+      wake();
+    };
+
+    flip = () => {
+      face += 180;
+      syncPressed();
+      aim();
+    };
+
+    bizCard.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: axes.x.value, startY: axes.y.value, moved: false, samples: [] };
+      axes.lift.target = 1.035;
+      try {
+        bizCard.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic or already released pointers cannot be captured; the drag still works.
+      }
+      wake();
+    });
+
+    bizCard.addEventListener('pointermove', (event) => {
+      const rect = bizCard.getBoundingClientRect();
+      if (drag && event.pointerId === drag.id) {
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+        if (!drag.moved) {
+          drag.moved = true;
+          bizCard.classList.add('is-dragging');
+        }
+        // A drag across the whole card turns it over once.
+        axes.y.value = drag.startY + (dx / rect.width) * 180;
+        axes.x.value = Math.max(-35, Math.min(35, drag.startX - (dy / rect.height) * 50));
+        drag.samples.push({ t: event.timeStamp, x: axes.x.value, y: axes.y.value });
+        while (drag.samples.length > 2 && event.timeStamp - drag.samples[0].t > 100) drag.samples.shift();
+        return;
+      }
+      if (event.pointerType !== 'mouse') return;
+      hover = {
+        x: (0.5 - (event.clientY - rect.top) / rect.height) * 12,
+        y: ((event.clientX - rect.left) / rect.width - 0.5) * 16
+      };
+      aim();
+    });
+
+    const release = (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const { moved, samples } = drag;
+      drag = null;
+      bizCard.classList.remove('is-dragging');
+      axes.lift.target = 1;
+      if (moved) {
+        suppressClickUntil = performance.now() + 400;
+        const first = samples[0];
+        const last = samples[samples.length - 1];
+        const span = first && last ? (last.t - first.t) / 1000 : 0;
+        const clamp = (value) => Math.max(-1400, Math.min(1400, value));
+        axes.y.velocity = span > 0 ? clamp((last.y - first.y) / span) : 0;
+        axes.x.velocity = span > 0 ? clamp((last.x - first.x) / span) : 0;
+        // A throw lands on the face the spin is heading for.
+        face = Math.round((axes.y.value + axes.y.velocity * 0.15) / 180) * 180;
+        syncPressed();
+      }
+      if (event.pointerType !== 'mouse') hover = { x: 0, y: 0 };
+      aim();
+    };
+    bizCard.addEventListener('pointerup', release);
+    bizCard.addEventListener('pointercancel', release);
+
+    bizCard.addEventListener('pointerleave', (event) => {
+      if (event.pointerType !== 'mouse' || drag) return;
+      hover = { x: 0, y: 0 };
+      aim();
+    });
+
+    bizCard.addEventListener('click', (event) => {
+      if (performance.now() < suppressClickUntil) {
+        event.preventDefault();
+        return;
+      }
+      flip();
+    });
+
+    // The first time the card comes into view it wobbles once, to show it moves.
+    if ('IntersectionObserver' in window && window.location.hash !== '#card') {
+      const observer = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        window.setTimeout(() => {
+          if (drag || frame) return;
+          axes.y.velocity = -460;
+          axes.x.velocity = 90;
+          wake();
+        }, 250);
+      }, { threshold: 0.75 });
+      observer.observe(bizCard);
+    }
+
+    render();
+  } else {
+    bizCard.addEventListener('click', () => flip());
+  }
+
+  // /#card opens straight on the QR side, for showing it from a phone.
+  const showFromHash = () => {
+    if (window.location.hash !== '#card' || bizCard.getAttribute('aria-pressed') === 'true') return;
+    window.setTimeout(() => flip(), reduceMotion ? 0 : 650);
+  };
+  showFromHash();
+  window.addEventListener('hashchange', showFromHash);
+
+  const shareButton = document.querySelector('[data-biz-share]');
+  if (shareButton && typeof navigator.share === 'function') {
+    shareButton.hidden = false;
+    shareButton.addEventListener('click', () => {
+      const canonical = document.querySelector('link[rel="canonical"]');
+      navigator.share({
+        title: document.querySelector('.biz-name')?.textContent.replace(/\s+/g, ' ').trim() || document.title,
+        url: canonical ? canonical.href : window.location.origin
+      }).catch(() => {});
+    });
+  }
+}

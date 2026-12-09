@@ -8,6 +8,8 @@ const required = [
   'assets/favicon.svg',
   'images/maksym-trokhymets-portrait.webp',
   'files/cv-maksym-trokhymets.pdf',
+  'files/maksym-trokhymets.vcf',
+  'files/maksym-trokhymets-ua.vcf',
   'robots.txt',
   'sitemap.xml',
   'vercel.json'
@@ -32,7 +34,8 @@ for (const page of pages) {
     ['BA case study', /id="ba-case-study"/],
     ['website gallery', /id="websites"/],
     ['26-week GitHub calendar', /data-github-months/],
-    ['contact section', /id="contact"/]
+    ['contact section', /id="contact"/],
+    ['business card', /data-biz-card/]
   ];
 
   for (const [label, pattern] of checks) {
