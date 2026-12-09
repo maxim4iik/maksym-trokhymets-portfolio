@@ -352,6 +352,7 @@ if (githubActivity) {
   const summary = githubActivity.querySelector('[data-github-summary]');
   const detail = githubActivity.querySelector('[data-github-detail]');
   const calendarScroll = githubActivity.querySelector('[data-github-scroll]');
+  const stats = githubActivity.querySelector('[data-github-stats]');
   const isUa = document.documentElement.lang === 'uk';
   const locale = isUa ? 'uk-UA' : 'en-US';
   const weekCount = 26;
@@ -366,7 +367,19 @@ if (githubActivity) {
     contribOne: isUa ? 'контрибуція' : 'contribution',
     contribFew: isUa ? 'контрибуції' : 'contributions',
     contribMany: isUa ? 'контрибуцій' : 'contributions',
-    noContributions: isUa ? 'немає контрибуцій' : 'no contributions'
+    noContributions: isUa ? 'немає контрибуцій' : 'no contributions',
+    period: isUa ? 'Останні 12 місяців на GitHub' : 'The last 12 months on GitHub',
+    total: isUa ? 'Контрибуції' : 'Contributions',
+    byMonth: isUa ? 'Контрибуції по місяцях' : 'Contributions by month',
+    streak: isUa ? 'Найдовша серія' : 'Longest streak',
+    inARow: isUa ? 'поспіль' : 'in a row',
+    month: isUa ? 'Найактивніший місяць' : 'Busiest month',
+    weekday: isUa ? 'Найактивніший день' : 'Busiest day',
+    active: isUa ? 'Активні дні' : 'Active days',
+    activeNote: isUa ? 'за останній рік' : 'in the last year',
+    dayOne: isUa ? 'день' : 'day',
+    dayFew: isUa ? 'дні' : 'days',
+    dayMany: isUa ? 'днів' : 'days'
   };
 
   const formatDate = (value) => {
@@ -381,6 +394,99 @@ if (githubActivity) {
     if (mod10 === 1 && mod100 !== 11) return text.contribOne;
     if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return text.contribFew;
     return text.contribMany;
+  };
+
+  const pluralDays = (n) => {
+    if (!isUa) return n === 1 ? text.dayOne : text.dayFew;
+    const mod10 = n % 10;
+    const mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) return text.dayOne;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return text.dayFew;
+    return text.dayMany;
+  };
+
+  const capitalize = (value) => value.charAt(0).toLocaleUpperCase(locale) + value.slice(1);
+
+  const monthName = (key, style = 'long') =>
+    capitalize(new Intl.DateTimeFormat(locale, { month: style }).format(new Date(`${key}-15T12:00:00`)));
+
+  const element = (tag, className, content) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (content !== undefined) node.textContent = content;
+    return node;
+  };
+
+  // One bento tile: a label, a large value, and any extra lines under it.
+  const tile = (variant, label, value, ...extras) => {
+    const item = element('div', `github-tile is-${variant}`);
+    item.append(element('dt', 'github-tile-label', label), element('dd', 'github-tile-value', value), ...extras);
+    return item;
+  };
+
+  const monthBars = (monthsData) => {
+    const peak = Math.max(...monthsData.map((entry) => entry.count));
+    const busiest = monthsData.find((entry) => entry.count === peak);
+    const bars = element('dd', 'github-bars');
+    bars.setAttribute('role', 'img');
+    bars.setAttribute('aria-label', `${text.byMonth}: ${monthsData.map((entry) => `${monthName(entry.month)} ${entry.count}`).join(', ')}`);
+    monthsData.forEach((entry) => {
+      const bar = element('span', entry === busiest ? 'is-peak' : '');
+      bar.style.setProperty('--bar', peak > 0 ? String(entry.count / peak) : '0');
+      bar.title = `${monthName(entry.month, 'short')}: ${entry.count}`;
+      bars.append(bar);
+    });
+    return bars;
+  };
+
+  // One square per week of the streak, capped so a long one still fits.
+  const streakWeeks = (days) => {
+    const weeks = element('dd', 'github-weeks');
+    weeks.setAttribute('aria-hidden', 'true');
+    for (let index = 0; index < Math.min(Math.ceil(days / 7), 12); index += 1) weeks.append(element('span'));
+    return weeks;
+  };
+
+  const renderStats = (data, total) => {
+    if (!stats) return false;
+    const items = [];
+    const streak = data?.longestStreak;
+    const month = data?.busiestMonth;
+    const weekday = data?.busiestWeekday;
+    const monthsData = Array.isArray(data?.months) ? data.months.filter((entry) => entry?.month) : [];
+
+    if (typeof total === 'number') {
+      items.push(tile('total', text.total, total.toLocaleString(locale), ...(monthsData.length ? [monthBars(monthsData)] : [])));
+    }
+    if (streak?.days > 1) {
+      items.push(
+        tile(
+          'streak',
+          text.streak,
+          String(streak.days),
+          element('dd', 'github-tile-unit', `${pluralDays(streak.days)} ${text.inARow}`),
+          element('dd', 'github-tile-note', `${formatDate(streak.start)} – ${formatDate(streak.end)}`),
+          streakWeeks(streak.days)
+        )
+      );
+    }
+    if (month?.count > 0) {
+      items.push(tile('month', text.month, monthName(month.month), element('dd', 'github-tile-note', `${month.count} ${plural(month.count)}`)));
+    }
+    if (weekday?.count > 0) {
+      // 2023-01-01 was a Sunday, so day 1 + weekday lands on the right name.
+      const name = new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(2023, 0, 1 + weekday.weekday, 12));
+      items.push(tile('weekday', text.weekday, capitalize(name), element('dd', 'github-tile-note', `${weekday.count} ${plural(weekday.count)}`)));
+    }
+    if (data?.activeDays > 0) {
+      items.push(tile('active', text.active, String(data.activeDays), element('dd', 'github-tile-note', text.activeNote)));
+    }
+
+    // The total alone is not a card: keep the one-line summary instead.
+    const shown = items.length > 1;
+    stats.replaceChildren(...(shown ? items : []));
+    stats.hidden = !shown;
+    return shown;
   };
 
   const describeDay = (day) =>
@@ -530,9 +636,12 @@ if (githubActivity) {
       const data = await response.json();
       const days = Array.isArray(data.days) ? data.days : [];
 
+      const hasCard = renderStats(data.stats, data.total);
+
       if (summary) {
-        summary.textContent =
-          typeof data.total === 'number'
+        summary.textContent = hasCard
+          ? text.period
+          : typeof data.total === 'number'
             ? `${data.total.toLocaleString(locale)} ${text.contributions}`
             : text.unavailable;
       }

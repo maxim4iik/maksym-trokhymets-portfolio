@@ -10,6 +10,7 @@
   --line: #d8cdbd;
   --accent: #bd5b3d;
   --accent-2: #dc7652;
+  --accent-deep: #a94e32;
   --dark: #171613;
   --dark-soft: #24201b;
   --white: #ffffff;
@@ -44,6 +45,7 @@
     --line: #2f2a23;
     --accent: #e08361;
     --accent-2: #ec8964;
+    --accent-deep: #e08361;
     --card-bg: rgba(30, 26, 21, 0.72);
     --card-bg-soft: rgba(30, 26, 21, 0.55);
     --card-bg-strong: rgba(30, 26, 21, 0.82);
@@ -70,6 +72,7 @@
   --line: #2f2a23;
   --accent: #e08361;
   --accent-2: #ec8964;
+  --accent-deep: #e08361;
   --card-bg: rgba(30, 26, 21, 0.72);
   --card-bg-soft: rgba(30, 26, 21, 0.55);
   --card-bg-strong: rgba(30, 26, 21, 0.82);
@@ -1707,6 +1710,162 @@ button {
 .github-head span {
   color: var(--muted);
   font-size: 0.92rem;
+}
+
+/* GitHub year card: bento tiles in the site's palette. Tiles take their
+   colours from theme tokens, so both themes follow automatically. */
+.github-panel {
+  container-type: inline-size;
+}
+
+.github-bento {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.github-bento[hidden] {
+  display: none;
+}
+
+.github-tile {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.25rem;
+  border-radius: calc(var(--radius) + 6px);
+  padding: 0.85rem 0.9rem;
+  grid-column: span 2;
+}
+
+.github-tile dd {
+  margin: 0;
+}
+
+/* Labels may wrap; push each value (and its note) to the tile's bottom so
+   values in one row stay level. */
+.github-tile .github-tile-value {
+  margin-top: auto;
+}
+
+.github-tile-label {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.github-tile-value {
+  font-size: clamp(1.05rem, 4.2cqi, 1.3rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.github-tile-note,
+.github-tile-unit {
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
+
+.github-tile-note {
+  opacity: 0.82;
+}
+
+.github-tile.is-total {
+  grid-column: span 4;
+  background: var(--contrib-4);
+  color: var(--paper);
+}
+
+.github-tile.is-streak {
+  background: var(--accent-deep);
+  color: var(--paper);
+}
+
+.github-tile.is-month {
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.github-tile.is-weekday {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.github-tile.is-active {
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+}
+
+.github-tile.is-total .github-tile-value,
+.github-tile.is-streak .github-tile-value {
+  margin-top: 0.35rem;
+  font-size: clamp(2.4rem, 12cqi, 3.3rem);
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+}
+
+.github-tile-unit {
+  font-weight: 700;
+}
+
+.github-bars {
+  display: flex;
+  height: 2.6rem;
+  align-items: flex-end;
+  gap: 3px;
+  margin-top: auto;
+  padding-top: 0.6rem;
+}
+
+.github-bars span {
+  flex: 1;
+  height: max(3px, calc(var(--bar) * 100%));
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.4;
+}
+
+.github-bars span.is-peak {
+  opacity: 1;
+}
+
+.github-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: auto;
+  padding-top: 0.45rem;
+}
+
+.github-weeks span {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* Below ~420px the card turns into a full-width total and a 2 x 2 grid. */
+@container (max-width: 420px) {
+  .github-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .github-tile {
+    grid-column: span 1;
+  }
+
+  .github-tile.is-total {
+    grid-column: 1 / -1;
+  }
+
+  .github-tile-value {
+    font-size: clamp(1rem, 6cqi, 1.3rem);
+  }
 }
 
 .github-calendar {

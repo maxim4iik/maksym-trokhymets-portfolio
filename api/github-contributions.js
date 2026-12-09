@@ -55,10 +55,58 @@ export default async function handler(req, res) {
 
     // Cache at the edge for an hour — the graph only changes a few times a day.
     res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
-    res.status(200).json({ total: cal.totalContributions, days: recentDays });
+    const yearDays = cal.weeks.flatMap((w) => w.contributionDays);
+    res.status(200).json({
+      total: cal.totalContributions,
+      days: recentDays,
+      stats: yearStats(yearDays)
+    });
   } catch (err) {
     res.status(502).json({ error: "Fetch failed" });
   }
+}
+
+// Highlights of the year the total covers: the longest run of days with at
+// least one contribution, the month and weekday with the most of them, the
+// number of active days, and the monthly totals for the last 12 months.
+function yearStats(days) {
+  let longest = null;
+  let activeDays = 0;
+  let runStart = null;
+  let runLength = 0;
+  const months = new Map();
+  const weekdays = Array(7).fill(0);
+
+  for (const { date, contributionCount: count } of days) {
+    if (count > 0) {
+      activeDays += 1;
+      runLength += 1;
+      runStart ??= date;
+      if (!longest || runLength > longest.days) {
+        longest = { days: runLength, start: runStart, end: date };
+      }
+    } else {
+      runLength = 0;
+      runStart = null;
+    }
+    const month = date.slice(0, 7);
+    months.set(month, (months.get(month) || 0) + count);
+    weekdays[new Date(`${date}T12:00:00Z`).getUTCDay()] += count;
+  }
+
+  const [month, monthCount] = [...months].reduce(
+    (best, entry) => (entry[1] > best[1] ? entry : best),
+    ["", 0]
+  );
+  const weekday = weekdays.indexOf(Math.max(...weekdays));
+
+  return {
+    activeDays,
+    months: [...months].slice(-12).map(([key, total]) => ({ month: key, count: total })),
+    longestStreak: longest,
+    busiestMonth: monthCount > 0 ? { month, count: monthCount } : null,
+    busiestWeekday: weekdays[weekday] > 0 ? { weekday, count: weekdays[weekday] } : null
+  };
 }
 
 function bucket(count) {
