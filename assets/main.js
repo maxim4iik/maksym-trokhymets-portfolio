@@ -102,11 +102,77 @@ const menuButton = document.querySelector('[data-menu-button]');
 const nav = document.querySelector('[data-nav]');
 
 if (menuButton && nav) {
+  const mobileNavQuery = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 920px)')
+    : null;
+
+  const isMenuOpen = () =>
+    menuButton.getAttribute('aria-expanded') === 'true' || nav.hasAttribute('data-open');
+
+  const setMenuOpen = (open) => {
+    menuButton.setAttribute('aria-expanded', String(open));
+    nav.toggleAttribute('data-open', open);
+  };
+
+  const closeMenu = ({ restoreFocus = false } = {}) => {
+    if (!isMenuOpen()) return;
+    setMenuOpen(false);
+    if (restoreFocus) {
+      menuButton.focus();
+    }
+  };
+
   menuButton.addEventListener('click', () => {
-    const open = menuButton.getAttribute('aria-expanded') === 'true';
-    menuButton.setAttribute('aria-expanded', String(!open));
-    nav.toggleAttribute('data-open', !open);
+    setMenuOpen(!isMenuOpen());
   });
+
+  nav.addEventListener('click', (event) => {
+    if (!isMenuOpen()) return;
+    const target = event.target instanceof Element
+      ? event.target
+      : event.target instanceof Node
+        ? event.target.parentElement
+        : null;
+    if (target?.closest('a[href]')) {
+      closeMenu();
+    }
+  });
+
+  const handleOutsideInteraction = (event) => {
+    if (!isMenuOpen()) return;
+    if (event.type === 'pointerdown' && event.isPrimary === false) return;
+    const target = event.target instanceof Node ? event.target : null;
+    if (target && (nav.contains(target) || menuButton.contains(target))) return;
+    closeMenu();
+  };
+
+  document.addEventListener('pointerdown', handleOutsideInteraction);
+  document.addEventListener('click', handleOutsideInteraction);
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !isMenuOpen()) return;
+    if (
+      document.body?.classList.contains('preview-open') ||
+      document.body?.classList.contains('case-open')
+    ) {
+      return;
+    }
+    closeMenu({ restoreFocus: !mobileNavQuery || mobileNavQuery.matches });
+  });
+
+  if (mobileNavQuery) {
+    const handleViewportChange = (event) => {
+      if (!event.matches) {
+        closeMenu();
+      }
+    };
+
+    if (typeof mobileNavQuery.addEventListener === 'function') {
+      mobileNavQuery.addEventListener('change', handleViewportChange);
+    } else if (typeof mobileNavQuery.addListener === 'function') {
+      mobileNavQuery.addListener(handleViewportChange);
+    }
+  }
 }
 
 const revealItems = document.querySelectorAll('[data-reveal]');
