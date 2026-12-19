@@ -122,7 +122,7 @@ async function mockLivePreviews(page) {
     await assertVisible(page, 'main', `${name} main`);
     await assertVisible(page, '#timeline .timeline-item', `${name} timeline`);
     await assertVisible(page, '#websites button[data-preview-image]', `${name} website gallery`);
-    await assertVisible(page, '#github [data-github-summary]', `${name} GitHub activity`);
+    await assertVisible(page, '#apps [data-github-summary]', `${name} GitHub activity`);
     await assertVisible(page, '#contact .contact-icon-button', `${name} contact icon actions`);
     const contactActionCount = await page.locator('#contact .contact-icon-button').count();
     if (contactActionCount !== 5) {
@@ -131,15 +131,15 @@ async function mockLivePreviews(page) {
     await assertVisible(page, '#contact a[href="https://www.linkedin.com/in/trokhymets-maksym/"]', `${name} LinkedIn action`);
     await assertVisible(page, '#contact', `${name} contact`);
     await page.waitForFunction(() => {
-      const summary = document.querySelector('#github [data-github-summary]');
+      const summary = document.querySelector('#apps [data-github-summary]');
       return summary && /122/.test(summary.textContent);
     }, null, { timeout: 2500 });
-    const contributionCellCount = await page.locator('#github .github-day').count();
+    const contributionCellCount = await page.locator('#apps .github-day').count();
     if (contributionCellCount !== 182) {
       throw new Error(`${name}: expected 182 contribution cells, got ${contributionCellCount}`);
     }
-    await assertVisible(page, '#github [data-github-months] span', `${name} GitHub month labels`);
-    const repoCardCount = await page.locator('#github .github-repo').count();
+    await assertVisible(page, '#apps [data-github-months] span', `${name} GitHub month labels`);
+    const repoCardCount = await page.locator('#apps .github-repo').count();
     if (repoCardCount !== 0) {
       throw new Error(`${name}: GitHub repo cards should not render`);
     }
@@ -176,7 +176,7 @@ async function mockLivePreviews(page) {
   await page.waitForTimeout(220);
   await waitForImages(page);
   await page.screenshot({ path: path.join(outDir, 'anchor-websites.png'), fullPage: false });
-  await page.click('#websites button[data-preview-image]');
+  await page.click('#websites button[data-preview-title="Nisha"]');
   await page.waitForSelector('#site-preview[aria-hidden="false"]', { timeout: 1500 });
   await assertVisible(page, '#site-preview [data-preview-title]', 'preview modal title');
   await assertVisible(page, '#site-preview [data-preview-iframe]:not([hidden])', 'live iframe preview');
@@ -211,7 +211,7 @@ async function mockLivePreviews(page) {
 
   await page.evaluate(() => {
     document.documentElement.style.scrollBehavior = 'auto';
-    document.querySelector('#github')?.scrollIntoView({ block: 'center' });
+    document.querySelector('[data-github-activity]')?.scrollIntoView({ block: 'center' });
   });
   await page.waitForTimeout(240);
   await page.screenshot({ path: path.join(outDir, 'github-calendar.png'), fullPage: false });
@@ -230,7 +230,7 @@ async function mockLivePreviews(page) {
   await mobileCasePage.waitForSelector('#ba-case-study[aria-hidden="true"]', { timeout: 1500 });
   await mobileCasePage.evaluate(() => {
     document.documentElement.style.scrollBehavior = 'auto';
-    document.querySelector('#github')?.scrollIntoView({ block: 'start' });
+    document.querySelector('[data-github-activity]')?.scrollIntoView({ block: 'start' });
   });
   await mobileCasePage.waitForTimeout(240);
   await mobileCasePage.screenshot({ path: path.join(outDir, 'github-calendar-mobile.png'), fullPage: false });
@@ -246,7 +246,7 @@ async function mockLivePreviews(page) {
   await darkPage.click('#ba-case-study .preview-close');
   await darkPage.evaluate(() => {
     document.documentElement.style.scrollBehavior = 'auto';
-    document.querySelector('#github')?.scrollIntoView({ block: 'center' });
+    document.querySelector('[data-github-activity]')?.scrollIntoView({ block: 'center' });
   });
   await darkPage.waitForTimeout(240);
   await darkPage.screenshot({ path: path.join(outDir, 'github-calendar-dark.png'), fullPage: false });

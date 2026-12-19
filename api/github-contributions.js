@@ -3,6 +3,12 @@
 // reaches the client. Includes private contributions because the token
 // belongs to the profile owner (viewer).
 export default async function handler(req, res) {
+  if (req?.method !== "GET" && req?.method !== "HEAD") {
+    res.setHeader("Allow", "GET, HEAD");
+    res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
+
   const token = process.env.GITHUB_TOKEN;
   if (!token) {
     res.status(500).json({ error: "GITHUB_TOKEN not configured" });
@@ -41,7 +47,19 @@ export default async function handler(req, res) {
     const json = await gh.json();
     const cal =
       json?.data?.viewer?.contributionsCollection?.contributionCalendar;
-    if (!cal) {
+    const hasValidWeeks =
+      Array.isArray(cal?.weeks) &&
+      cal.weeks.every(
+        (week) =>
+          Array.isArray(week?.contributionDays) &&
+          week.contributionDays.every(
+            (day) =>
+              typeof day?.date === "string" &&
+              typeof day?.contributionCount === "number" &&
+              Number.isFinite(day.contributionCount)
+          )
+      );
+    if (!cal || !hasValidWeeks) {
       res.status(502).json({ error: "Unexpected GraphQL response" });
       return;
     }
@@ -69,7 +87,7 @@ export default async function handler(req, res) {
 // Highlights of the year the total covers: the longest run of days with at
 // least one contribution, the month and weekday with the most of them, the
 // number of active days, and the monthly totals for the last 12 months.
-function yearStats(days) {
+export function yearStats(days) {
   let longest = null;
   let activeDays = 0;
   let runStart = null;
@@ -94,22 +112,26 @@ function yearStats(days) {
     weekdays[new Date(`${date}T12:00:00Z`).getUTCDay()] += count;
   }
 
-  const [month, monthCount] = [...months].reduce(
-    (best, entry) => (entry[1] > best[1] ? entry : best),
-    ["", 0]
+  const recentMonths = [...months]
+    .slice(-12)
+    .map(([month, count]) => ({ month, count }));
+  const busiest = recentMonths.reduce(
+    (best, entry) => (entry.count > best.count ? entry : best),
+    { month: "", count: 0 }
   );
   const weekday = weekdays.indexOf(Math.max(...weekdays));
 
   return {
     activeDays,
-    months: [...months].slice(-12).map(([key, total]) => ({ month: key, count: total })),
+    months: recentMonths,
     longestStreak: longest,
-    busiestMonth: monthCount > 0 ? { month, count: monthCount } : null,
+    busiestMonth:
+      busiest.count > 0 ? { month: busiest.month, count: busiest.count } : null,
     busiestWeekday: weekdays[weekday] > 0 ? { weekday, count: weekdays[weekday] } : null
   };
 }
 
-function bucket(count) {
+export function bucket(count) {
   if (count <= 0) return 0;
   if (count <= 2) return 1;
   if (count <= 4) return 2;
