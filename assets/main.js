@@ -71,17 +71,74 @@ if (themeToggle) {
 const setupSmoothAnchorScroll = () => {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  if (reduceMotion.matches) return;
+  const focusAnchorTarget = (targetElement) => {
+    if (!(targetElement instanceof HTMLElement)) return;
+    const hadTabIndex = targetElement.hasAttribute('tabindex');
+    targetElement.focus({ preventScroll: true });
+    if (document.activeElement === targetElement || hadTabIndex) return;
+
+    targetElement.setAttribute('tabindex', '-1');
+    targetElement.focus({ preventScroll: true });
+
+    if (document.activeElement === targetElement) {
+      targetElement.addEventListener(
+        'blur',
+        () => {
+          targetElement.removeAttribute('tabindex');
+        },
+        { once: true }
+      );
+    } else {
+      targetElement.removeAttribute('tabindex');
+    }
+  };
 
   document.addEventListener('click', (event) => {
+    if (
+      reduceMotion.matches ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
     const target = event.target instanceof Element ? event.target : null;
     const link = target ? target.closest('a[href^="#"]') : null;
     if (!link) return;
+    if (
+      link.hasAttribute('download') ||
+      (link.target && link.target.toLowerCase() !== '_self')
+    ) {
+      return;
+    }
 
-    const url = new URL(link.href);
-    if (url.pathname !== window.location.pathname || !url.hash) return;
+    let url;
+    try {
+      url = new URL(link.href, window.location.href);
+    } catch {
+      return;
+    }
 
-    const id = decodeURIComponent(url.hash.slice(1));
+    if (
+      url.origin !== window.location.origin ||
+      url.pathname !== window.location.pathname ||
+      url.search !== window.location.search ||
+      !url.hash
+    ) {
+      return;
+    }
+
+    let id;
+    try {
+      id = decodeURIComponent(url.hash.slice(1));
+    } catch {
+      return;
+    }
+
     const targetElement = id ? document.getElementById(id) : document.documentElement;
     if (!targetElement) return;
 
@@ -91,8 +148,11 @@ const setupSmoothAnchorScroll = () => {
     const nextY = id === 'top'
       ? 0
       : targetElement.getBoundingClientRect().top + window.scrollY - margin;
+    focusAnchorTarget(targetElement);
     window.scrollTo({ top: nextY, behavior: 'smooth' });
-    history.pushState(null, '', url.hash);
+    if (window.location.hash !== url.hash) {
+      history.pushState(null, '', url.hash);
+    }
   });
 };
 
