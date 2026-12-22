@@ -138,6 +138,11 @@ async function mockLivePreviews(page) {
     if (contributionCellCount !== 182) {
       throw new Error(`${name}: expected 182 contribution cells, got ${contributionCellCount}`);
     }
+    await assertVisible(page, '#apps [data-github-grid][role="group"]', `${name} GitHub calendar group role`);
+    const invalidGridRoleCount = await page.locator('#apps [role="grid"], #apps [role="gridcell"]').count();
+    if (invalidGridRoleCount !== 0) {
+      throw new Error(`${name}: expected 0 invalid ARIA grid/gridcell roles in #apps, found ${invalidGridRoleCount}`);
+    }
     await assertVisible(page, '#apps [data-github-months] span', `${name} GitHub month labels`);
     const repoCardCount = await page.locator('#apps .github-repo').count();
     if (repoCardCount !== 0) {

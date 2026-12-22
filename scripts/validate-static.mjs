@@ -23,6 +23,7 @@ if (missing.length > 0) {
 }
 
 const pages = ['index.html', 'ua/index.html'];
+const mainScriptVersions = new Map();
 
 for (const page of pages) {
   const html = readFileSync(page, 'utf8');
@@ -44,6 +45,43 @@ for (const page of pages) {
       process.exit(1);
     }
   }
+
+  const gridTagMatch = html.match(/<div\b[^>]*\bdata-github-grid\b[^>]*>/);
+  if (!gridTagMatch) {
+    console.error(`${page}: missing GitHub calendar [data-github-grid] container`);
+    process.exit(1);
+  }
+  const gridTag = gridTagMatch[0];
+  if (!/\brole="group"/.test(gridTag)) {
+    console.error(`${page}: [data-github-grid] must declare role="group"`);
+    process.exit(1);
+  }
+  if (/\brole="grid"/.test(gridTag)) {
+    console.error(`${page}: [data-github-grid] must not declare role="grid"`);
+    process.exit(1);
+  }
+
+  const mainScriptMatch = html.match(/src="\/assets\/main\.js\?v=([^"]+)"/);
+  if (!mainScriptMatch) {
+    console.error(`${page}: missing versioned /assets/main.js?v=... script tag`);
+    process.exit(1);
+  }
+  mainScriptVersions.set(page, mainScriptMatch[1]);
+}
+
+const uniqueMainVersions = new Set(mainScriptVersions.values());
+if (uniqueMainVersions.size !== 1) {
+  const summary = Array.from(mainScriptVersions.entries())
+    .map(([page, version]) => `${page}=${version}`)
+    .join(', ');
+  console.error(`Mismatched /assets/main.js?v=... versions across pages: ${summary}`);
+  process.exit(1);
+}
+
+const mainJs = readFileSync('assets/main.js', 'utf8');
+if (/['"]gridcell['"]/.test(mainJs)) {
+  console.error('assets/main.js: must not assign role="gridcell"');
+  process.exit(1);
 }
 
 console.log('Static validation passed.');
