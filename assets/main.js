@@ -663,6 +663,14 @@ if (bizCard) {
   // Whole turns of 180deg; an odd count means the QR side faces the viewer.
   let face = 0;
   let live = false;
+  let hashFlipTimer = 0;
+  let stopPinCard = null;
+  let isInteracting = () => false;
+  const cancelHashFlip = () => {
+    if (!hashFlipTimer) return;
+    window.clearTimeout(hashFlipTimer);
+    hashFlipTimer = 0;
+  };
   const setSide = (side) => {
     if (bizCard.dataset.side !== side) bizCard.dataset.side = side;
   };
@@ -673,6 +681,7 @@ if (bizCard) {
     if (!live) setSide(pressed ? 'back' : 'front');
   };
   let flip = () => {
+    cancelHashFlip();
     face += 180;
     syncPressed();
   };
@@ -694,6 +703,7 @@ if (bizCard) {
     let lastTime = 0;
 
     live = true;
+    isInteracting = () => Boolean(drag);
     bizCard.classList.add('is-live');
 
     const render = () => {
@@ -712,8 +722,9 @@ if (bizCard) {
     const atRest = (axis) => Math.abs(axis.value - axis.target) < 0.02 && Math.abs(axis.velocity) < 0.05;
 
     const step = (now) => {
-      const dt = Math.min(1 / 30, (now - lastTime) / 1000 || 1 / 60);
-      lastTime = now;
+      const rawDt = (now - lastTime) / 1000;
+      const dt = Number.isFinite(rawDt) && rawDt > 0 ? Math.min(1 / 30, rawDt) : 1 / 60;
+      lastTime = Number.isFinite(now) ? now : performance.now();
       for (const axis of Object.values(axes)) {
         // While dragged, the angles follow the pointer and only the lift springs.
         if (drag && drag.moved && axis !== axes.lift) continue;
@@ -755,6 +766,7 @@ if (bizCard) {
     };
 
     flip = () => {
+      cancelHashFlip();
       face += 180;
       syncPressed();
       aim();
@@ -762,6 +774,7 @@ if (bizCard) {
 
     bizCard.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
+      cancelHashFlip();
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: axes.x.value, startY: axes.y.value, moved: false, samples: [] };
       axes.lift.target = 1.035;
       try {
@@ -780,6 +793,7 @@ if (bizCard) {
         if (!drag.moved && Math.hypot(dx, dy) < 6) return;
         if (!drag.moved) {
           drag.moved = true;
+          cancelHashFlip();
           bizCard.classList.add('is-dragging');
         }
         // A drag across the whole card turns it over once.
@@ -859,6 +873,7 @@ if (bizCard) {
   // above it load, which pushes the card off screen. Keep it centred while
   // the page settles, until the visitor scrolls, taps or types.
   const pinCard = () => {
+    stopPinCard?.();
     const target = bizCard.closest('.biz') || bizCard;
     const align = () => {
       const root = document.documentElement;
@@ -871,21 +886,36 @@ if (bizCard) {
     if (!('ResizeObserver' in window)) return;
     const observer = new ResizeObserver(align);
     const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    let stopped = false;
+    let timer = 0;
     const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      window.clearTimeout(timer);
       observer.disconnect();
       events.forEach((type) => window.removeEventListener(type, stop));
+      if (stopPinCard === stop) stopPinCard = null;
     };
+    stopPinCard = stop;
     observer.observe(document.body);
     events.forEach((type) => window.addEventListener(type, stop, { passive: true }));
-    window.setTimeout(stop, 4000);
+    timer = window.setTimeout(stop, 4000);
   };
 
   // /#card opens straight on the QR side, for showing it from a phone.
   const showFromHash = () => {
-    if (window.location.hash !== '#card') return;
+    cancelHashFlip();
+    if (window.location.hash !== '#card') {
+      stopPinCard?.();
+      return;
+    }
     pinCard();
     if (bizCard.getAttribute('aria-pressed') === 'true') return;
-    window.setTimeout(() => flip(), reduceMotion ? 0 : 650);
+    hashFlipTimer = window.setTimeout(() => {
+      hashFlipTimer = 0;
+      if (window.location.hash !== '#card' || bizCard.getAttribute('aria-pressed') === 'true' || isInteracting()) return;
+      flip();
+    }, reduceMotion ? 0 : 650);
   };
   showFromHash();
   window.addEventListener('hashchange', showFromHash);
