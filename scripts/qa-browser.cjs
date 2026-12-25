@@ -122,7 +122,7 @@ async function mockLivePreviews(page) {
     await assertVisible(page, 'main', `${name} main`);
     await assertVisible(page, '#timeline .timeline-item', `${name} timeline`);
     await assertVisible(page, '#websites button[data-preview-image]', `${name} website gallery`);
-    await assertVisible(page, '#apps [data-github-summary]', `${name} GitHub activity`);
+    await assertVisible(page, '[data-github-activity] [data-github-summary]', `${name} GitHub activity`);
     await assertVisible(page, '#contact .contact-icon-button', `${name} contact icon actions`);
     const contactActionCount = await page.locator('#contact .contact-icon-button').count();
     if (contactActionCount !== 5) {
@@ -131,15 +131,15 @@ async function mockLivePreviews(page) {
     await assertVisible(page, '#contact a[href="https://www.linkedin.com/in/trokhymets-maksym/"]', `${name} LinkedIn action`);
     await assertVisible(page, '#contact', `${name} contact`);
     await page.waitForFunction(() => {
-      const summary = document.querySelector('#apps [data-github-summary]');
+      const summary = document.querySelector('[data-github-activity] [data-github-summary]');
       return summary && /122/.test(summary.textContent);
     }, null, { timeout: 2500 });
-    const contributionCellCount = await page.locator('#apps .github-day').count();
+    const contributionCellCount = await page.locator('[data-github-activity] .github-day').count();
     if (contributionCellCount !== 182) {
       throw new Error(`${name}: expected 182 contribution cells, got ${contributionCellCount}`);
     }
-    await assertVisible(page, '#apps [data-github-months] span', `${name} GitHub month labels`);
-    const repoCardCount = await page.locator('#apps .github-repo').count();
+    await assertVisible(page, '[data-github-activity] [data-github-months] span', `${name} GitHub month labels`);
+    const repoCardCount = await page.locator('[data-github-activity] .github-repo').count();
     if (repoCardCount !== 0) {
       throw new Error(`${name}: GitHub repo cards should not render`);
     }
