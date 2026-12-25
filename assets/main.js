@@ -238,6 +238,113 @@ if (timeline) {
   window.addEventListener('resize', requestTimelineUpdate);
 }
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'area[href]',
+  'button:not([disabled])',
+  'iframe',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])'
+].join(', ');
+
+const getDialogContainer = (container) =>
+  (container.matches?.('[role="dialog"]') ? container : container.querySelector('[role="dialog"]')) ||
+  container;
+
+const isElementFocusable = (element) => {
+  if (!element || element.disabled) return false;
+
+  const tabindexAttr = element.getAttribute('tabindex');
+  if (tabindexAttr !== null) {
+    const parsedTabindex = Number.parseInt(tabindexAttr, 10);
+    if (!Number.isNaN(parsedTabindex) && parsedTabindex < 0) return false;
+  }
+
+  if (element.hidden || element.inert || element.closest?.('[hidden], [inert]')) {
+    return false;
+  }
+
+  const style = window.getComputedStyle ? window.getComputedStyle(element) : null;
+  if (
+    style &&
+    (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse')
+  ) {
+    return false;
+  }
+
+  if (typeof element.getClientRects === 'function') {
+    return element.getClientRects().length > 0;
+  }
+
+  return element.offsetParent !== null || style?.position === 'fixed';
+};
+
+const getFocusableElements = (container) => {
+  const dialog = getDialogContainer(container);
+  return Array.from(dialog.querySelectorAll(FOCUSABLE_SELECTOR)).filter(isElementFocusable);
+};
+
+const trapFocusTab = (container, event) => {
+  if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+
+  const dialog = getDialogContainer(container);
+  const focusable = getFocusableElements(dialog);
+
+  if (!focusable.length) {
+    event.preventDefault();
+    return;
+  }
+
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const active = document.activeElement;
+
+  if (!active || !dialog.contains(active)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+    return;
+  }
+
+  if (focusable.includes(active)) {
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+    return;
+  }
+
+  if (typeof active.compareDocumentPosition === 'function') {
+    const DOCUMENT_POSITION_FOLLOWING = 4;
+    const DOCUMENT_POSITION_CONTAINED_BY = 16;
+
+    if (event.shiftKey) {
+      const position = first.compareDocumentPosition(active);
+      const isAfterFirst =
+        Boolean(position & DOCUMENT_POSITION_FOLLOWING) &&
+        !(position & DOCUMENT_POSITION_CONTAINED_BY);
+      if (!isAfterFirst) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else {
+      const position = active.compareDocumentPosition(last);
+      if (!(position & DOCUMENT_POSITION_FOLLOWING)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
+
+  event.preventDefault();
+  (event.shiftKey ? last : first).focus();
+};
+
 const previewModal = document.querySelector('#site-preview');
 
 if (previewModal) {
@@ -327,7 +434,7 @@ if (previewModal) {
 
     previewModal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('preview-open');
-    previewModal.querySelector('.preview-close').focus();
+    previewModal.querySelector('.preview-close')?.focus();
   };
 
   previewTriggers.forEach((trigger) => {
@@ -343,8 +450,16 @@ if (previewModal) {
   });
 
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && previewModal.getAttribute('aria-hidden') === 'false') {
+    if (previewModal.getAttribute('aria-hidden') !== 'false') return;
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
       closePreview();
+      return;
+    }
+
+    if (event.key === 'Tab') {
+      trapFocusTab(previewModal, event);
     }
   });
 }
@@ -386,27 +501,13 @@ document.addEventListener('keydown', (event) => {
   if (!activeCase) return;
 
   if (event.key === 'Escape') {
+    event.preventDefault();
     closeCaseStudy();
     return;
   }
 
-  if (event.key !== 'Tab') return;
-
-  const focusable = [...activeCase.querySelectorAll('a[href], button:not([disabled])')].filter(
-    (element) => element.offsetParent !== null
-  );
-  if (!focusable.length) return;
-
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  const insideDialog = activeCase.contains(document.activeElement);
-
-  if (!insideDialog || (event.shiftKey && document.activeElement === first)) {
-    event.preventDefault();
-    (event.shiftKey ? last : first).focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
+  if (event.key === 'Tab') {
+    trapFocusTab(activeCase, event);
   }
 });
 
