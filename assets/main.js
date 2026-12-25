@@ -563,7 +563,6 @@ if (githubActivity) {
       cell.dataset.level = String(Math.max(0, Math.min(4, day.level ?? 0)));
       cell.dataset.slot = String(slotIndex);
       cell.title = description;
-      cell.setAttribute('role', 'gridcell');
       cell.setAttribute('aria-label', description);
       cell.tabIndex = -1;
       cell.addEventListener('mouseenter', () => {
