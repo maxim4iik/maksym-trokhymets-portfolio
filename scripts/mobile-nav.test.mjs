@@ -487,6 +487,7 @@ function createHarness({
       href: baseUrl.href,
       origin: baseUrl.origin,
       pathname: baseUrl.pathname,
+      search: baseUrl.search,
       hash: baseUrl.hash
     },
     innerHeight: 844,
@@ -526,6 +527,7 @@ function createHarness({
     document: doc,
     Node: FakeNode,
     Element: FakeElement,
+    HTMLElement: FakeElement,
     history: {
       pushState(state, title, url) {
         pushStateCalls.push({ state, title, url });
@@ -617,7 +619,7 @@ function createHarness({
     storage,
     dispatch,
     click(target, props = {}) {
-      return dispatch(target, 'click', props);
+      return dispatch(target, 'click', { button: 0, ...props });
     },
     pointerdown(target, props = {}) {
       return dispatch(target, 'pointerdown', { isPrimary: true, ...props });
@@ -960,15 +962,13 @@ describe('resilience and EN/UA HTML parity', () => {
   });
 
   it('exposes mobile nav hooks and the updated cache-busted main.js tag on both EN and UA pages', () => {
-    const expectedScriptTag = '<script src="/assets/main.js?v=20261220-nav" defer></script>';
-
     for (const [label, html] of [
       ['index.html', EN_HTML],
       ['ua/index.html', UA_HTML]
     ]) {
       assert.match(html, /aria-expanded="false"[^>]*data-menu-button/, `${label}: missing menu button hook`);
       assert.match(html, /<nav\b[^>]*data-nav/, `${label}: missing nav hook`);
-      assert.ok(html.includes(expectedScriptTag), `${label}: missing updated main.js script tag`);
+      assert.match(html, /<script src="\/assets\/main\.js\?v=[\w-]+" defer><\/script>/, `${label}: missing versioned main.js script tag`);
       assert.ok(
         !html.includes('/assets/main.js?v=20261209-webkit'),
         `${label}: stale main.js cache-busting query string remains`

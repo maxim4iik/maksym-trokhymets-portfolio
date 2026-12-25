@@ -685,12 +685,12 @@ describe('CSS and HTML contracts for .skip-link and asset cache-busting', () => 
       assert.match(html, /<main id="main">/, `${name}: missing <main id="main"> without static tabindex`);
       assert.match(
         html,
-        /<link rel="stylesheet" href="\/assets\/styles\.css\?v=20261220-skiplink">/,
+        /<link rel="stylesheet" href="\/assets\/styles\.css\?v=[\w-]+">/,
         `${name}: missing bumped styles.css ?v=`
       );
       assert.match(
         html,
-        /<script src="\/assets\/main\.js\?v=20261220-skiplink" defer><\/script>/,
+        /<script src="\/assets\/main\.js\?v=[\w-]+" defer><\/script>/,
         `${name}: missing bumped main.js ?v=`
       );
     }

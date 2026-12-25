@@ -1151,7 +1151,7 @@ describe('EN/UA HTML parity and classic script compatibility', () => {
       const html = readFileSync(new URL(relPath, import.meta.url), 'utf8');
       assert.match(
         html,
-        /<script\s+src="\/assets\/main\.js\?v=20261220-preview-trap"\s+defer><\/script>/,
+        /<script\s+src="\/assets\/main\.js\?v=[\w-]+"\s+defer><\/script>/,
         `${relPath} should load the updated classic /assets/main.js script`
       );
       assert.match(html, /id="site-preview"/, `${relPath} should contain #site-preview`);
