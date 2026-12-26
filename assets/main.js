@@ -654,11 +654,15 @@ if (githubActivity) {
   const monthBars = (monthsData) => {
     const peak = Math.max(...monthsData.map((entry) => entry.count));
     const busiest = monthsData.find((entry) => entry.count === peak);
+    // A <dd> keeps its own role so the <dl> stays valid for screen readers:
+    // the bars are decorative and a visually hidden line carries the numbers.
     const bars = element('dd', 'github-bars');
-    bars.setAttribute('role', 'img');
-    bars.setAttribute('aria-label', `${text.byMonth}: ${monthsData.map((entry) => `${monthName(entry.month)} ${entry.count}`).join(', ')}`);
+    bars.append(
+      element('span', 'visually-hidden', `${text.byMonth}: ${monthsData.map((entry) => `${monthName(entry.month)} ${entry.count}`).join(', ')}`)
+    );
     monthsData.forEach((entry) => {
       const bar = element('span', entry === busiest ? 'is-peak' : '');
+      bar.setAttribute('aria-hidden', 'true');
       bar.style.setProperty('--bar', peak > 0 ? String(entry.count / peak) : '0');
       bar.title = `${monthName(entry.month, 'short')}: ${entry.count}`;
       bars.append(bar);

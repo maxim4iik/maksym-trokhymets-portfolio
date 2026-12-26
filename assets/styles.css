@@ -145,6 +145,19 @@ button {
   cursor: pointer;
 }
 
+/* Text for screen readers only. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .skip-link {
   position: absolute;
   left: 1rem;
@@ -1845,7 +1858,7 @@ button {
   padding-top: 0.6rem;
 }
 
-.github-bars span {
+.github-bars span:not(.visually-hidden) {
   flex: 1;
   height: max(3px, calc(var(--bar) * 100%));
   border-radius: 2px;
