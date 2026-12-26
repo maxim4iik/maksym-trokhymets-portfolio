@@ -1821,6 +1821,11 @@ button {
   color: var(--paper);
 }
 
+/* The dimmed note drops to 3.9:1 on the orange tile; keep it fully opaque (5:1). */
+.github-tile.is-streak .github-tile-note {
+  opacity: 1;
+}
+
 .github-tile.is-month {
   border: 1px solid var(--line);
   background: var(--paper-2);
