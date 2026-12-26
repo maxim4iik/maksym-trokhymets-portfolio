@@ -84,4 +84,14 @@ if (/['"]gridcell['"]/.test(mainJs)) {
   process.exit(1);
 }
 
+// vercel.json sets trailingSlash: false, so /ua/ answers with a redirect to /ua.
+// Canonical, hreflang, og:url, the sitemap and internal links must use the final URL.
+for (const file of [...pages, 'sitemap.xml']) {
+  const text = readFileSync(file, 'utf8');
+  if (/vercel\.app\/ua\/(?=["<#?])|href="\/ua\/"/.test(text)) {
+    console.error(`${file}: use /ua (no trailing slash); /ua/ redirects because of trailingSlash: false`);
+    process.exit(1);
+  }
+}
+
 console.log('Static validation passed.');

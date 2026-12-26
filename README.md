@@ -4,7 +4,7 @@ Bilingual personal portfolio for **Maksym Trokhymets**, a business analyst with 
 
 **Live:** [maksym-trokhymets-portfolio.vercel.app](https://maksym-trokhymets-portfolio.vercel.app)
 &nbsp;·&nbsp; **EN:** [/](https://maksym-trokhymets-portfolio.vercel.app/)
-&nbsp;·&nbsp; **UA:** [/ua/](https://maksym-trokhymets-portfolio.vercel.app/ua/)
+&nbsp;·&nbsp; **UA:** [/ua](https://maksym-trokhymets-portfolio.vercel.app/ua)
 
 ## What's on the site
 
@@ -21,7 +21,7 @@ Bilingual personal portfolio for **Maksym Trokhymets**, a business analyst with 
 A few decisions worth flagging, since the repo doubles as a small case study:
 
 - **Static-first.** Every page is plain HTML served from the edge. `package.json` has no runtime `dependencies`; `npm run build` only runs a validator. Cold deploys take seconds.
-- **Bilingual without i18n libraries.** `/` and `/ua/` are independently authored HTML files. Each carries `hreflang` and canonical metadata, with a shared sitemap.
+- **Bilingual without i18n libraries.** `/` and `/ua` are independently authored HTML files. Each carries `hreflang` and canonical metadata, with a shared sitemap.
 - **Theme.** Light/dark with `prefers-color-scheme` auto-detect plus a toggle button that persists the override in `localStorage`. A tiny `theme-init.js` runs before paint to avoid FOUC.
 - **Caching.** HTML stays `must-revalidate`; assets under `/assets/`, `/images/`, `/files/`, `/previews/` are served `immutable, max-age=31536000` with manual `?v=YYYYMMDD-tag` cache-busting on CSS/JS.
 - **Security headers** are set in [`vercel.json`](./vercel.json): `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Permissions-Policy`, and a baseline `Content-Security-Policy` for HTML. Iframe previews are sandboxed.
