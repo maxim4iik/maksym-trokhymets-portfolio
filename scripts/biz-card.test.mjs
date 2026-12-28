@@ -120,12 +120,32 @@ function parseTransform(transform) {
   };
 }
 
+function createMetaElement(content) {
+  const element = createElement();
+  if (content !== undefined && content !== null) {
+    element.setAttribute('content', content);
+  }
+  Object.defineProperty(element, 'content', {
+    enumerable: true,
+    get() {
+      return element.getAttribute('content') ?? '';
+    }
+  });
+  return element;
+}
+
 function createBizCardEnv({
   hash = '',
   reduceMotion = false,
   hasResizeObserver = true,
   hasInner = true,
-  startNow = 1000
+  startNow = 1000,
+  title = 'Example Portfolio',
+  authorMeta,
+  bizNameText,
+  canonicalHref,
+  hasShareButton = true,
+  shareImpl
 } = {}) {
   let now = startNow;
   let nextTimerId = 1;
@@ -144,6 +164,31 @@ function createBizCardEnv({
   bizCard.setAttribute('aria-pressed', 'false');
   bizCard.querySelector = (selector) => (selector === '.biz-inner' ? inner : null);
   bizCard.closest = (selector) => (selector === '.biz' ? bizSection : null);
+
+  const shareButton = hasShareButton ? createElement() : null;
+  if (shareButton) {
+    shareButton.hidden = true;
+  }
+
+  let authorMetaEl = null;
+  if (typeof authorMeta === 'string') {
+    authorMetaEl = createMetaElement(authorMeta);
+  } else if (authorMeta && typeof authorMeta === 'object') {
+    authorMetaEl = createMetaElement(authorMeta.content);
+  }
+
+  let bizNameEl = null;
+  if (bizNameText !== undefined && bizNameText !== null) {
+    bizNameEl = createElement();
+    bizNameEl.textContent = bizNameText;
+  }
+
+  let canonicalEl = null;
+  if (canonicalHref !== undefined && canonicalHref !== null) {
+    canonicalEl = createElement();
+    canonicalEl.setAttribute('href', canonicalHref);
+    canonicalEl.href = canonicalHref;
+  }
 
   class MockResizeObserver {
     constructor(callback) {
@@ -213,11 +258,15 @@ function createBizCardEnv({
   const documentObj = {
     documentElement: root,
     body,
-    title: 'Example Portfolio',
+    title,
     addEventListener() {},
     removeEventListener() {},
     querySelector(selector) {
       if (selector === '[data-biz-card]') return bizCard;
+      if (selector === '[data-biz-share]') return shareButton;
+      if (selector === 'meta[name="author"]') return authorMetaEl;
+      if (selector === '.biz-name') return bizNameEl;
+      if (selector === 'link[rel="canonical"]') return canonicalEl;
       return null;
     },
     querySelectorAll() {
@@ -228,10 +277,15 @@ function createBizCardEnv({
     }
   };
 
+  const navigatorObj = {};
+  if (typeof shareImpl === 'function') {
+    navigatorObj.share = shareImpl;
+  }
+
   const sandbox = {
     window: windowObj,
     document: documentObj,
-    navigator: {},
+    navigator: navigatorObj,
     history: {
       pushState(_state, _title, url) {
         if (typeof url === 'string' && url.startsWith('#')) {
@@ -305,6 +359,7 @@ function createBizCardEnv({
     bizCard,
     bizSection,
     inner,
+    shareButton,
     window: windowObj,
     observers,
     activeObservers: () => observers.filter((observer) => !observer.disconnected),
@@ -592,5 +647,226 @@ describe('business card rAF step() dt clamping', () => {
     const afterThirtyHz = parseTransform(envThirtyHz.inner.style.transform);
 
     assert.equal(afterLarge.y, afterThirtyHz.y);
+  });
+});
+
+describe('business card Web Share title', () => {
+  it('shares English/Latin meta[name="author"] content instead of concatenated .biz-name textContent', () => {
+    const calls = [];
+    const env = createBizCardEnv({
+      title: 'Alex Rivera | Portfolio',
+      authorMeta: 'Alex Rivera',
+      bizNameText: 'AlexRivera',
+      canonicalHref: 'https://portfolio.example/',
+      shareImpl(payload) {
+        calls.push({ ...payload });
+        return Promise.resolve();
+      }
+    });
+
+    assert.equal(env.shareButton.hidden, false);
+    env.shareButton.dispatch('click');
+
+    assert.deepEqual(calls, [
+      {
+        title: 'Alex Rivera',
+        url: 'https://portfolio.example/'
+      }
+    ]);
+  });
+
+  it('shares Ukrainian/Cyrillic meta[name="author"] content instead of concatenated .biz-name textContent', () => {
+    const calls = [];
+    const env = createBizCardEnv({
+      title: 'Олексій Коваленко | Портфоліо',
+      authorMeta: 'Олексій Коваленко',
+      bizNameText: 'ОлексійКоваленко',
+      canonicalHref: 'https://portfolio.example/ua',
+      shareImpl(payload) {
+        calls.push({ ...payload });
+        return Promise.resolve();
+      }
+    });
+
+    assert.equal(env.shareButton.hidden, false);
+    env.shareButton.dispatch('click');
+
+    assert.deepEqual(calls, [
+      {
+        title: 'Олексій Коваленко',
+        url: 'https://portfolio.example/ua'
+      }
+    ]);
+  });
+
+  it('normalizes leading, trailing, and repeated internal whitespace in meta[name="author"]', () => {
+    const calls = [];
+    const env = createBizCardEnv({
+      title: 'Example Portfolio',
+      authorMeta: '  Alex \t  \n  Rivera  ',
+      bizNameText: 'AlexRivera',
+      canonicalHref: 'https://portfolio.example/',
+      shareImpl(payload) {
+        calls.push({ ...payload });
+        return Promise.resolve();
+      }
+    });
+
+    env.shareButton.dispatch('click');
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].title, 'Alex Rivera');
+  });
+
+  it('falls back to document.title (never .biz-name) when meta[name="author"] is missing, lacks content, or is blank', () => {
+    const cases = [
+      { label: 'missing meta element', authorMeta: null },
+      { label: 'missing content attribute', authorMeta: {} },
+      { label: 'empty content attribute', authorMeta: '' },
+      { label: 'whitespace-only content attribute', authorMeta: '   \n\t  ' }
+    ];
+
+    for (const { label, authorMeta } of cases) {
+      const calls = [];
+      const env = createBizCardEnv({
+        title: 'Synthetic Fallback Title',
+        authorMeta,
+        bizNameText: 'ConcatenatedName',
+        canonicalHref: 'https://portfolio.example/',
+        shareImpl(payload) {
+          calls.push(payload);
+          return Promise.resolve();
+        }
+      });
+
+      env.shareButton.dispatch('click');
+      assert.equal(calls.length, 1, `${label}: expected one navigator.share call`);
+      assert.equal(calls[0].title, 'Synthetic Fallback Title', `${label}: should fall back to document.title`);
+      assert.notEqual(calls[0].title, 'ConcatenatedName', `${label}: must not fall back to .biz-name`);
+    }
+  });
+
+  it('uses link[rel="canonical"].href when present and window.location.origin when absent', () => {
+    const canonicalCalls = [];
+    const envWithCanonical = createBizCardEnv({
+      authorMeta: 'Alex Rivera',
+      canonicalHref: 'https://portfolio.example/ua',
+      shareImpl(payload) {
+        canonicalCalls.push(payload);
+        return Promise.resolve();
+      }
+    });
+    envWithCanonical.shareButton.dispatch('click');
+    assert.equal(canonicalCalls[0].url, 'https://portfolio.example/ua');
+
+    const originCalls = [];
+    const envWithoutCanonical = createBizCardEnv({
+      authorMeta: 'Alex Rivera',
+      shareImpl(payload) {
+        originCalls.push(payload);
+        return Promise.resolve();
+      }
+    });
+    envWithoutCanonical.shareButton.dispatch('click');
+    assert.equal(originCalls[0].url, 'https://portfolio.example');
+  });
+
+  it('keeps share button hidden without listeners when navigator.share is unavailable and swallows rejected share promises', async () => {
+    const envUnavailable = createBizCardEnv({
+      authorMeta: 'Alex Rivera',
+      bizNameText: 'AlexRivera'
+    });
+    assert.equal(envUnavailable.shareButton.hidden, true);
+    assert.equal(envUnavailable.shareButton.listenerCount('click'), 0);
+
+    const envNoButton = createBizCardEnv({
+      hasShareButton: false,
+      authorMeta: 'Alex Rivera',
+      shareImpl: () => Promise.resolve()
+    });
+    assert.equal(envNoButton.shareButton, null);
+
+    let unhandled = null;
+    const onUnhandled = (reason) => {
+      unhandled = reason;
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const envReject = createBizCardEnv({
+        authorMeta: 'Alex Rivera',
+        canonicalHref: 'https://portfolio.example/',
+        shareImpl: () => Promise.reject(new Error('AbortError'))
+      });
+      assert.equal(envReject.shareButton.hidden, false);
+      envReject.shareButton.dispatch('click');
+
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(unhandled, null);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('EN and UA HTML pages declare spaced author metadata, share hooks, matching bumped main.js tags, and share spaced titles', () => {
+    const pages = [
+      ['index.html', '../index.html'],
+      ['ua/index.html', '../ua/index.html']
+    ];
+    const scriptVersions = new Map();
+
+    for (const [label, relPath] of pages) {
+      const html = readFileSync(new URL(relPath, import.meta.url), 'utf8');
+
+      const authorMatch = html.match(/<meta\s+name="author"\s+content="([^"]+)">/);
+      assert.ok(authorMatch, `${label}: missing <meta name="author">`);
+      const authorContent = authorMatch[1].replace(/\s+/g, ' ').trim();
+      assert.match(authorContent, /\S+\s+\S+/, `${label}: meta[name="author"] must contain space-separated name`);
+      assert.doesNotMatch(authorContent, /<br/i, `${label}: meta[name="author"] must not contain <br>`);
+
+      const titleMatch = html.match(/<title>([^<]+)<\/title>/);
+      assert.ok(titleMatch, `${label}: missing <title>`);
+      const pageTitle = titleMatch[1].trim();
+
+      const bizNameMatch = html.match(/<span class="biz-name">([\s\S]*?)<\/span>/);
+      assert.ok(bizNameMatch, `${label}: missing .biz-name`);
+      assert.match(bizNameMatch[1], /<br\s*\/?>/i, `${label}: expected <br> split inside .biz-name`);
+      const bizNameText = bizNameMatch[1].replace(/<[^>]+>/g, '');
+      assert.equal(
+        bizNameText,
+        authorContent.replace(/\s+/g, ''),
+        `${label}: stripped .biz-name textContent should represent the concatenated name without space`
+      );
+
+      assert.match(html, /\bdata-biz-share\b/, `${label}: missing [data-biz-share] button`);
+
+      const scriptMatch = html.match(/<script\s+src="\/assets\/main\.js\?v=([\w-]+)"\s+defer><\/script>/);
+      assert.ok(scriptMatch, `${label}: missing versioned /assets/main.js?v=... script tag`);
+      assert.notEqual(scriptMatch[1], '20261226-stats', `${label}: main.js cache-busting tag must be bumped`);
+      scriptVersions.set(label, scriptMatch[1]);
+
+      const shared = [];
+      const env = createBizCardEnv({
+        title: pageTitle,
+        authorMeta: authorContent,
+        bizNameText,
+        canonicalHref: 'https://portfolio.example/card',
+        shareImpl(payload) {
+          shared.push(payload);
+          return Promise.resolve();
+        }
+      });
+
+      assert.equal(env.shareButton.hidden, false, `${label}: share button should be revealed when navigator.share exists`);
+      env.shareButton.dispatch('click');
+      assert.equal(shared.length, 1, `${label}: clicking share button should invoke navigator.share`);
+      assert.equal(shared[0].title, authorContent, `${label}: share title should equal spaced meta[name="author"]`);
+      assert.notEqual(shared[0].title, bizNameText, `${label}: share title must not use concatenated .biz-name`);
+    }
+
+    assert.equal(
+      scriptVersions.get('index.html'),
+      scriptVersions.get('ua/index.html'),
+      'index.html and ua/index.html must use the same /assets/main.js?v=... version'
+    );
   });
 });

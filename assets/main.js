@@ -1157,7 +1157,7 @@ if (bizCard) {
     shareButton.addEventListener('click', () => {
       const canonical = document.querySelector('link[rel="canonical"]');
       navigator.share({
-        title: document.querySelector('.biz-name')?.textContent.replace(/\s+/g, ' ').trim() || document.title,
+        title: document.querySelector('meta[name="author"]')?.content?.replace(/\s+/g, ' ').trim() || document.title,
         url: canonical ? canonical.href : window.location.origin
       }).catch(() => {});
     });
